@@ -153,7 +153,7 @@ async function refresh(quiet=false){
       return `<div class="card"><h3>${esc(i.name)} ${badge(i.status)}</h3>
         <div class="meta"><div>模板：<b>${esc(i.template_name)}</b></div>
         <div>${i.cpu} vCPU / ${i.memory_mb} MB ${i.gpu?' / <b>GPU</b>':''}</div>
-        <div>空闲关机：${i.idle_timeout_min} 分钟 · ${esc(fmt(i.last_active_at||i.started_at))}</div>
+        <div>空闲关机：${i.idle_timeout_min>0?i.idle_timeout_min+' 分钟':'不自动关机'} · ${esc(fmt(i.last_active_at||i.started_at))}</div>
         ${i.error?`<div style="color:var(--danger)">${esc(i.error)}</div>`:''}</div>
         <div class="actions">${running?`<button class="btn primary small" onclick="connect('${i.id}')">连接桌面</button>`:''}
         ${canStart?`<button class="btn small" onclick="act('${i.id}','start',this)">开机</button>`:''}
