@@ -57,6 +57,8 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
 cargo build --release
 ```
 
+CI 在 Ubuntu 24.04 上构建，Linux 产物需要 glibc 2.39+ 与 WebKitGTK 4.1。
+
 ### Windows
 
 ```powershell
