@@ -9,7 +9,7 @@ use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Window, WindowBuilder, WindowId};
 use tracing_subscriber::EnvFilter;
-use wry::WebView;
+use wry::{WebView, WebViewBuilder};
 
 #[derive(Debug, Clone)]
 pub enum UserEvent {

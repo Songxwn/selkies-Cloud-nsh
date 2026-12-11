@@ -90,7 +90,7 @@ impl AppState {
         if let Some(parent) = self.config_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&self.config_path, serde_json::to_vec_pretty(&cfg)?)?;
+        std::fs::write(self.config_path.as_path(), serde_json::to_vec_pretty(&cfg)?)?;
         Ok(())
     }
 }
@@ -530,7 +530,7 @@ async fn remote(
 pub fn build_http(verify_tls: bool) -> anyhow::Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(8))
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(600))
         .user_agent(concat!("selkies-cloud-nsh/", env!("CARGO_PKG_VERSION")));
     if !verify_tls {
         builder = builder
