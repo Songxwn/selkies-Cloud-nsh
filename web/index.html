@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selkies Cloud NSH</title>
+<style>
+:root{--bg:#080b14;--panel:#111a2d;--panel2:#16223c;--line:#26375b;--text:#e7edfb;--muted:#8fa1c5;--accent:#5eead4;--ok:#34d399;--danger:#fb7185;--warn:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(1000px 500px at 10% -10%,#1c2c52,transparent 60%),radial-gradient(800px 400px at 110% 0%,#0a3f36,transparent 55%),var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,"Microsoft YaHei",sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+a{color:var(--accent)}
+.hidden{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center;padding:26px}
+.login-card{width:min(470px,100%);background:linear-gradient(180deg,#121c32,#0b1221);border:1px solid var(--line);border-radius:22px;padding:34px;box-shadow:0 30px 90px #0009}
+.logo{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,#5eead4,#8bd450);display:grid;place-items:center;color:#062019;font-weight:900;font-size:22px}
+.brand{display:flex;gap:13px;align-items:center;margin-bottom:24px}
+.brand h1{margin:0;font-size:20px}.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.field label{font-size:12px;color:var(--muted)}
+input,select,textarea{background:#080e1b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #5eead422}
+textarea{min-height:150px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.checkline{display:flex;gap:8px;align-items:center;color:var(--muted);margin:8px 0}
+.checkline input{width:16px;height:16px;accent-color:var(--accent)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;white-space:nowrap}
+.btn:hover{background:#1d2c4d;border-color:#3b5688}.btn.primary{background:linear-gradient(135deg,#2dd4bf,#65a30d);border:none;color:#04130f;font-weight:700}.btn.danger{color:var(--danger);border-color:#5d2838}.btn.small{padding:6px 10px;font-size:12px;border-radius:8px}.btn:disabled{opacity:.45;cursor:not-allowed}
+.alert{background:#3a1520;border:1px solid #74263a;color:#ffd5de;padding:10px 12px;border-radius:10px;margin-bottom:12px;display:none}
+#app{min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:18px 26px;border-bottom:1px solid var(--line);background:#070b14cc;backdrop-filter:blur(10px);position:sticky;top:0;z-index:5}
+.hbrand{display:flex;gap:11px;align-items:center}.hbrand .logo{width:36px;height:36px;font-size:16px;border-radius:10px}.hbrand b{font-size:15px}.hbrand small{color:var(--muted);display:block;font-size:11px}
+.huser{display:flex;gap:9px;align-items:center;color:var(--muted);font-size:12px}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#60a5fa,#8bd450);display:grid;place-items:center;color:#06101f;font-weight:800;font-size:12px}
+main{max-width:1450px;margin:0 auto;padding:26px}
+.titlebar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:20px}
+.titlebar h2{margin:0;font-size:24px}.titlebar p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}.stat .k{color:var(--muted);font-size:12px}.stat .v{font-size:28px;font-weight:800;margin-top:5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+.card{background:linear-gradient(180deg,var(--panel),#0c1425);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card:hover{border-color:#35507f}.card h3{margin:0 0 8px;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#091020}
+.badge.running{color:var(--ok);border-color:#1c5b49;background:#0b2a22}.badge.error{color:var(--danger);border-color:#602434;background:#2a0f17}.badge.starting,.badge.restarting,.badge.stopping{color:var(--warn);border-color:#5b4a14;background:#2a2209}
+.meta{color:var(--muted);font-size:12px;line-height:1.85;margin:10px 0 14px}.meta b{color:#cbd7ee}
+.actions{display:flex;gap:7px;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.panel h3{margin:0 0 14px}
+.table{width:100%;border-collapse:collapse}.table th,.table td{text-align:left;padding:10px 12px;border-bottom:1px solid #1d2a45}.table th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+.modal{position:fixed;inset:0;background:#000a;backdrop-filter:blur(4px);display:none;z-index:50;overflow:auto;padding:30px}.modal.show{display:block}
+.modal-card{max-width:760px;margin:20px auto;background:#0c1424;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 30px 100px #000}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.modal-head h3{margin:0}.close{background:none;border:none;color:var(--muted);font-size:24px}
+.toast{position:fixed;right:22px;bottom:22px;background:#101d37;border:1px solid #2d487b;border-radius:12px;padding:12px 16px;box-shadow:0 16px 45px #000a;display:none;z-index:100;max-width:400px}.toast.show{display:block}.toast.err{border-color:#7d2a40;color:#ffd6df}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#bdcbee}
+.help{color:var(--muted);font-size:11px;line-height:1.6}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.loader{width:15px;height:15px;border:2px solid #ffffff33;border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+pre{white-space:pre-wrap;overflow:auto;max-height:60vh;background:#060a13;border-radius:10px;padding:14px;color:#b9c9e8;font-size:12px}
+@media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:1fr}main{padding:18px}}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="login-card">
+    <div class="brand"><div class="logo">SC</div><div><h1>Selkies Cloud NSH</h1><p>原生容器桌面客户端 · Native Shell</p></div></div>
+    <div id="loginError" class="alert"></div>
+    <form id="loginForm">
+      <div class="field"><label>服务器地址</label><input id="serverUrl" placeholder="https://cloud.example.com:8443" required></div>
+      <div class="field"><label>用户名 / AD 账号</label><input id="username" autocomplete="username" required></div>
+      <div class="field"><label>密码</label><input id="password" type="password" autocomplete="current-password" required></div>
+      <div class="checkline"><input type="checkbox" id="verifyTls"> 校验服务器 TLS 证书（自签证书请取消勾选）</div>
+      <button class="btn primary" style="width:100%;padding:12px" type="submit">登录</button>
+    </form>
+    <p class="help" style="margin-top:16px">NSH 通过本机 127.0.0.1 回环服务与远端通信，桌面流使用本地 TLS 隧道，不会在 WebView 中显示证书警告。</p>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="hbrand"><div class="logo">SC</div><div><b id="hServer">Selkies Cloud</b><small id="hPath">容器桌面云</small></div></div>
+    <div class="huser"><div class="avatar" id="avatar">U</div><div><div id="who"></div><div id="role" class="help"></div></div>
+      <button class="btn small" onclick="openSettings()">设置</button>
+      <button class="btn small" onclick="logout()">退出</button></div>
+  </header>
+  <main>
+    <div class="titlebar"><div><h2>我的桌面</h2><p>选择有权限的容器桌面，开机、重启或直接连接</p></div><div style="display:flex;gap:8px"><button class="btn" onclick="refresh()">刷新</button><button class="btn primary" onclick="openCreate()">＋ 新建桌面</button></div></div>
+    <div class="stats" id="stats"></div>
+    <div id="content"></div>
+  </main>
+</div>
+
+<div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN="__NSH_TOKEN__";
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let STATE=null, REFRESH=null;
+const STATUS={running:'运行中',stopped:'已关机',starting:'启动中',stopping:'关机中',restarting:'重启中',error:'错误',created:'已创建'};
+function toast(msg,err=false){const t=$('#toast');t.textContent=msg;t.className='toast show'+(err?' err':'');clearTimeout(t._timer);t._timer=setTimeout(()=>t.className='toast',4200)}
+function err(msg){const e=$('#loginError');e.textContent=msg;e.style.display='block'}
+async function api(path,opts={}){
+  const res=await fetch(path,{...opts,headers:{'Content-Type':'application/json','X-NSH-Token':TOKEN,...(opts.headers||{})}});
+  const text=await res.text();let data=null;try{data=text?JSON.parse(text):null}catch{data={error:text}}
+  if(!res.ok)throw new Error(data?.error||`HTTP ${res.status}`);
+  return data;
+}
+function badge(s){s=String(s||'stopped');return `<span class="badge ${esc(s)}">${esc(STATUS[s]||s)}</span>`}
+function fmt(s){if(!s)return '—';try{return new Date(s).toLocaleString()}catch{return s}}
+function initials(n){return (n||'U').slice(0,2).toUpperCase()}
+function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden');if(REFRESH){clearInterval(REFRESH);REFRESH=null}}
+function showApp(){$('#login').classList.add('hidden');$('#app').classList.remove('hidden')}
+
+async function boot(){
+  STATE=await api('/local/state');
+  if(!STATE.logged_in){showLogin();fillConfig();return}
+  showApp();renderHeader();await refresh();
+  if(REFRESH)clearInterval(REFRESH);REFRESH=setInterval(()=>{if(STATE?.logged_in)refresh(true)},10000);
+}
+function fillConfig(){
+  const c=STATE?.config;
+  if(c){$('#serverUrl').value=c.server_url||'';$('#verifyTls').checked=!!c.verify_tls}
+}
+function renderHeader(){
+  const u=STATE.user||{};
+  $('#who').textContent=u.display_name||u.username||'';
+  $('#role').textContent=u.is_admin?'管理员':(u.source==='ldap'?'AD/LDAP 用户':'本地用户');
+  $('#avatar').textContent=initials(u.display_name||u.username);
+  $('#hServer').textContent=STATE.server_name||'Selkies Cloud';
+  $('#hPath').textContent=STATE.config?.server_url||'';
+}
+async function refresh(quiet=false){
+  try{
+    STATE=await api('/local/state');
+    if(!STATE.logged_in){showLogin();fillConfig();return}
+    renderHeader();
+    const list=STATE.instances||[];
+    const running=list.filter(i=>i.status==='running').length;
+    const gpu=list.filter(i=>i.gpu).length;
+    $('#stats').innerHTML=`
+      <div class="stat"><div class="k">桌面实例</div><div class="v">${list.length}</div><div class="help">${running} 个运行中</div></div>
+      <div class="stat"><div class="k">可用模板</div><div class="v">${(STATE.templates||[]).length}</div><div class="help">由服务器授权</div></div>
+      <div class="stat"><div class="k">GPU 桌面</div><div class="v">${gpu}</div><div class="help">NVIDIA / Intel / AMD</div></div>
+      <div class="stat"><div class="k">连接方式</div><div class="v" style="font-size:14px;margin-top:12px">本地 TLS 隧道</div><div class="help">自签证书友好</div></div>`;
+    if(!list.length){
+      $('#content').innerHTML=`<div class="panel" style="text-align:center;padding:60px 20px"><div style="font-size:42px">▦</div><h3>还没有桌面</h3><p class="help">从模板创建一个容器桌面。</p><button class="btn primary" onclick="openCreate()">新建桌面</button></div>`;
+      return;
+    }
+    $('#content').innerHTML=`<div class="grid">${list.map(i=>{
+      const running=i.status==='running';const canStart=['stopped','error','created'].includes(i.status);
+      return `<div class="card"><h3>${esc(i.name)} ${badge(i.status)}</h3>
+        <div class="meta"><div>模板：<b>${esc(i.template_name)}</b></div>
+        <div>${i.cpu} vCPU / ${i.memory_mb} MB ${i.gpu?' / <b>GPU</b>':''}</div>
+        <div>空闲关机：${i.idle_timeout_min} 分钟 · ${esc(fmt(i.last_active_at||i.started_at))}</div>
+        ${i.error?`<div style="color:var(--danger)">${esc(i.error)}</div>`:''}</div>
+        <div class="actions">${running?`<button class="btn primary small" onclick="connect('${i.id}')">连接桌面</button>`:''}
+        ${canStart?`<button class="btn small" onclick="act('${i.id}','start',this)">开机</button>`:''}
+        ${running?`<button class="btn small" onclick="act('${i.id}','restart',this)">重启</button><button class="btn small" onclick="act('${i.id}','stop',this)">关机</button>`:''}
+        <button class="btn small" onclick="logs('${i.id}')">日志</button></div></div>`}).join('')}</div>`;
+  }catch(e){ if(!quiet) toast(e.message,true) }
+}
+async function login(ev){
+  ev.preventDefault();$('#loginError').style.display='none';
+  try{
+    await api('/local/login',{method:'POST',body:JSON.stringify({server_url:$('#serverUrl').value.trim(),username:$('#username').value.trim(),password:$('#password').value,verify_tls:$('#verifyTls').checked})});
+    await boot();
+  }catch(e){err(e.message)}
+}
+async function logout(){try{await api('/local/logout',{method:'POST'})}catch{};STATE=null;showLogin();}
+async function act(id,action,btn){
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="loader"></span>'}
+  try{await api(`/local/instances/${id}/${action}`,{method:'POST'});toast('操作已提交');await refresh(true)}catch(e){toast(e.message,true);if(btn)btn.disabled=false}
+}
+async function connect(id){
+  try{await api(`/local/connect/${id}`,{method:'POST'});toast('正在新窗口中打开桌面')}catch(e){toast(e.message,true)}
+}
+async function logs(id){
+  try{const d=await api(`/local/logs/${id}?tail=300`);openModal(`<div class="modal-head"><h3>容器日志</h3><button class="close" onclick="closeModal()">×</button></div><pre>${esc(d.logs||'(empty)')}</pre>`)}catch(e){toast(e.message,true)}
+}
+function openCreate(){
+  if(!STATE?.templates?.length){toast('没有可用模板',true);return}
+  openModal(`<div class="modal-head"><h3>新建桌面</h3><button class="close" onclick="closeModal()">×</button></div>
+    <div class="field"><label>模板</label><select id="cTpl">${STATE.templates.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} — ${t.cpu} vCPU / ${t.memory_mb} MB${t.gpu?' / GPU':''}</option>`).join('')}</select></div>
+    <div class="field"><label>显示名称（可选）</label><input id="cName" placeholder="例如：研发-张三"></div>
+    <div class="help" id="cHint"></div>
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="btn primary" onclick="createDesktop()">创建并开机</button><button class="btn" onclick="closeModal()">取消</button></div>`);
+  const upd=()=>{const t=(STATE.templates||[]).find(x=>x.id===$('#cTpl').value);if(t)$('#cHint').textContent=`${t.image} · ${t.timezone} · ${t.locale} · 网络 ${t.network_mode}`};$('#cTpl').onchange=upd;upd();
+}
+async function createDesktop(){
+  try{
+    await api('/local/create',{method:'POST',body:JSON.stringify({template_id:$('#cTpl').value,name:$('#cName').value.trim()||null})});
+    closeModal();toast('桌面已创建');await refresh();
+  }catch(e){toast(e.message,true)}
+}
+function openSettings(){
+  openModal(`<div class="modal-head"><h3>客户端设置</h3><button class="close" onclick="closeModal()">×</button></div>
+    <div class="field"><label>服务器地址</label><input id="setUrl" value="${esc(STATE.config?.server_url||'')}"></div>
+    <div class="checkline"><input type="checkbox" id="setVerify" ${STATE.config?.verify_tls?'checked':''}> 校验服务器 TLS 证书</div>
+    <p class="help">修改服务器地址会退出当前登录。</p>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn primary" onclick="saveSettings()">保存</button><button class="btn" onclick="closeModal()">取消</button></div>`);
+}
+async function saveSettings(){
+  try{await api('/local/config',{method:'POST',body:JSON.stringify({server_url:$('#setUrl').value.trim(),verify_tls:$('#setVerify').checked})});closeModal();toast('设置已保存');await boot()}catch(e){toast(e.message,true)}
+}
+function openModal(html){$('#modalCard').innerHTML=html;$('#modal').classList.add('show')}
+function closeModal(){$('#modal').classList.remove('show');$('#modalCard').innerHTML=''}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+$('#loginForm').addEventListener('submit',login);
+(async()=>{try{await boot()}catch(e){showLogin();fillConfig();}})();
+</script>
+</body>
+</html>

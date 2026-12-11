@@ -1,0 +1,33 @@
+[package]
+name = "selkies-cloud-nsh"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Selkies Cloud NSH - native shell client"
+rust-version = "1.85"
+
+[[bin]]
+name = "selkies-cloud-nsh"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+axum = { version = "=0.8.8", features = ["json"] }
+dirs = "6"
+native-tls = "0.2"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tao = { version = "0.37.3", default-features = false, features = ["rwh_06", "x11"] }
+tokio = { version = "1", features = ["full"] }
+tokio-native-tls = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+wry = "0.57.4"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
