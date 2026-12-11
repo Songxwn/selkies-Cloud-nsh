@@ -64,10 +64,33 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/selkies-cloud-nsh.exe dist/
           Compress-Archive -Path dist/selkies-cloud-nsh.exe -DestinationPath selkies-cloud-nsh-${{ matrix.artifact }}.zip
+      - name: Package macOS app bundle
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/Selkies Cloud.app"
+          mkdir -p "$APP/Contents/MacOS"
+          cp target/release/selkies-cloud-nsh "$APP/Contents/MacOS/"
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Selkies Cloud NSH</string>
+            <key>CFBundleDisplayName</key><string>Selkies Cloud NSH</string>
+            <key>CFBundleIdentifier</key><string>com.songxwn.selkies-cloud-nsh</string>
+            <key>CFBundleExecutable</key><string>selkies-cloud-nsh</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+          ditto -c -k --keepParent "$APP" "selkies-cloud-nsh-${{ matrix.artifact }}.app.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: selkies-cloud-nsh-${{ matrix.artifact }}
           path: |
             selkies-cloud-nsh-${{ matrix.artifact }}.tar.gz
             selkies-cloud-nsh-${{ matrix.artifact }}.zip
+            selkies-cloud-nsh-${{ matrix.artifact }}.app.zip
           if-no-files-found: ignore
