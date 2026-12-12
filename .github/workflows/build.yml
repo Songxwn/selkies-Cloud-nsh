@@ -132,6 +132,8 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/debug/app-debug.apk \
             selkies-cloud-nsh-android.apk
+          unzip -l selkies-cloud-nsh-android.apk | grep -q 'lib/arm64-v8a/libselkies_cloud_nsh.so'
+          unzip -l selkies-cloud-nsh-android.apk | grep -q 'lib/x86_64/libselkies_cloud_nsh.so'
       - uses: actions/upload-artifact@v4
         with:
           name: selkies-cloud-nsh-android
