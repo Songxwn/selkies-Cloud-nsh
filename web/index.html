@@ -174,7 +174,10 @@ async function act(id,action,btn){
   try{await api(`/local/instances/${id}/${action}`,{method:'POST'});toast('操作已提交');await refresh(true)}catch(e){toast(e.message,true);if(btn)btn.disabled=false}
 }
 async function connect(id){
-  try{await api(`/local/connect/${id}`,{method:'POST'});toast('正在新窗口中打开桌面')}catch(e){toast(e.message,true)}
+  try{
+    const d=await api(`/local/connect/${id}`,{method:'POST'});
+    if(d.navigate){location.href=d.url}else{toast('正在新窗口中打开桌面')}
+  }catch(e){toast(e.message,true)}
 }
 async function logs(id){
   try{const d=await api(`/local/logs/${id}?tail=300`);openModal(`<div class="modal-head"><h3>容器日志</h3><button class="close" onclick="closeModal()">×</button></div><pre>${esc(d.logs||'(empty)')}</pre>`)}catch(e){toast(e.message,true)}

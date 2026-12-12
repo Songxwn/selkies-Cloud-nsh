@@ -1,19 +1,19 @@
-use crate::UserEvent;
 use anyhow::{anyhow, Context};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use native_tls::TlsConnector;
 use reqwest::Method;
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{DigitallySignedStruct, RootCertStore, SignatureScheme};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tao::event_loop::EventLoopProxy;
 use tokio::io::copy_bidirectional;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, RwLock};
@@ -52,13 +52,24 @@ struct TunnelEntry {
     handle: JoinHandle<()>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenMode {
+    /// Desktop: ask the native host to open a new window.
+    Window,
+    /// Android: navigate the current WebView to the local tunnel URL.
+    Navigate,
+}
+
+pub type DesktopOpener = Arc<dyn Fn(String, String) + Send + Sync>;
+
 #[derive(Clone)]
 pub struct AppState {
     pub cfg: Arc<RwLock<ClientConfig>>,
     pub session: Arc<RwLock<Option<Session>>>,
     pub http: Arc<RwLock<reqwest::Client>>,
     pub config_path: Arc<PathBuf>,
-    pub proxy: EventLoopProxy<UserEvent>,
+    pub mode: OpenMode,
+    opener: DesktopOpener,
     tunnels: Arc<Mutex<HashMap<String, TunnelEntry>>>,
     token: Arc<String>,
 }
@@ -67,7 +78,8 @@ impl AppState {
     pub fn new(
         cfg: ClientConfig,
         config_path: PathBuf,
-        proxy: EventLoopProxy<UserEvent>,
+        mode: OpenMode,
+        opener: DesktopOpener,
     ) -> anyhow::Result<Self> {
         let http = build_http(cfg.verify_tls)?;
         Ok(Self {
@@ -75,7 +87,8 @@ impl AppState {
             session: Arc::new(RwLock::new(None)),
             http: Arc::new(RwLock::new(http)),
             config_path: Arc::new(config_path),
-            proxy,
+            mode,
+            opener,
             tunnels: Arc::new(Mutex::new(HashMap::new())),
             token: Arc::new(uuid::Uuid::new_v4().to_string()),
         })
@@ -108,6 +121,20 @@ pub fn router(state: AppState) -> Router {
         .route("/local/logs/{id}", get(local_logs))
         .route("/local/health", get(|| async { Json(json!({"ok": true})) }))
         .with_state(state)
+}
+
+pub async fn bind_ui(state: AppState) -> anyhow::Result<(u16, String)> {
+    let token = state.ui_token().to_string();
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .context("binding local UI listener")?;
+    let port = listener.local_addr()?.port();
+    tokio::spawn(async move {
+        if let Err(e) = axum::serve(listener, router(state)).await {
+            tracing::error!(error = %e, "local UI server stopped");
+        }
+    });
+    Ok((port, token))
 }
 
 async fn index(State(state): State<AppState>, Query(q): Query<HashMap<String, String>>) -> Response {
@@ -381,11 +408,15 @@ async fn local_connect(
         None => desktop.path().to_string(),
     };
     let local_url = format!("http://127.0.0.1:{local_port}{path}");
-    let _ = state.proxy.send_event(UserEvent::OpenDesktop {
-        url: local_url.clone(),
-        title,
-    });
-    Ok(Json(json!({ "ok": true, "url": local_url })))
+    let navigate = state.mode == OpenMode::Navigate;
+    if !navigate {
+        (state.opener)(local_url.clone(), title);
+    }
+    Ok(Json(json!({
+        "ok": true,
+        "url": local_url,
+        "navigate": navigate,
+    })))
 }
 
 async fn local_logs(
@@ -470,14 +501,12 @@ async fn bridge(
         .await
         .with_context(|| format!("connecting to {host}:{port}"))?;
     if tls {
-        let connector = TlsConnector::builder()
-            .danger_accept_invalid_certs(!verify_tls)
-            .danger_accept_invalid_hostnames(!verify_tls)
-            .build()
-            .context("building TLS connector")?;
-        let connector = tokio_native_tls::TlsConnector::from(connector);
+        let config = client_tls_config(verify_tls)?;
+        let connector = tokio_rustls::TlsConnector::from(config);
+        let server_name = ServerName::try_from(host.to_string())
+            .map_err(|_| anyhow!("invalid TLS server name: {host}"))?;
         let mut upstream = connector
-            .connect(host, tcp)
+            .connect(server_name, tcp)
             .await
             .context("TLS handshake with desktop proxy")?;
         copy_bidirectional(&mut inbound, &mut upstream).await?;
@@ -486,6 +515,62 @@ async fn bridge(
         copy_bidirectional(&mut inbound, &mut upstream).await?;
     }
     Ok(())
+}
+
+fn client_tls_config(verify_tls: bool) -> anyhow::Result<Arc<rustls::ClientConfig>> {
+    let config = if verify_tls {
+        let mut roots = RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth()
+    } else {
+        rustls::ClientConfig::builder()
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(NoCertificateVerification))
+            .with_no_client_auth()
+    };
+    Ok(Arc::new(config))
+}
+
+#[derive(Debug)]
+struct NoCertificateVerification;
+
+impl ServerCertVerifier for NoCertificateVerification {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        _message: &[u8],
+        _cert: &CertificateDer<'_>,
+        _dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        Ok(HandshakeSignatureValid::assertion())
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        _message: &[u8],
+        _cert: &CertificateDer<'_>,
+        _dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        Ok(HandshakeSignatureValid::assertion())
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        rustls::crypto::ring::default_provider()
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
 }
 
 async fn remote(

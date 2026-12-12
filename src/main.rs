@@ -1,9 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod server;
-
 use anyhow::Context;
+use selkies_cloud_nsh::server::{self, OpenMode};
 use std::collections::HashMap;
+use std::sync::Arc;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
@@ -17,6 +17,7 @@ pub enum UserEvent {
 }
 
 fn main() -> anyhow::Result<()> {
+    let _ = rustls::crypto::ring::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -26,8 +27,11 @@ fn main() -> anyhow::Result<()> {
     let (config, config_path) = server::load_config();
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
-    let state = server::AppState::new(config, config_path, proxy)?;
-    let ui_url = start_local_server(state.clone())?;
+    let opener: server::DesktopOpener = Arc::new(move |url, title| {
+        let _ = proxy.send_event(UserEvent::OpenDesktop { url, title });
+    });
+    let state = server::AppState::new(config, config_path, OpenMode::Window, opener)?;
+    let ui_url = start_local_server(state)?;
 
     let window = WindowBuilder::new()
         .with_title("Selkies Cloud")
@@ -67,8 +71,7 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn start_local_server(state: server::AppState) -> anyhow::Result<String> {
-    let token = state.ui_token().to_string();
-    let (tx, rx) = std::sync::mpsc::channel::<u16>();
+    let (tx, rx) = std::sync::mpsc::channel::<(u16, String)>();
     std::thread::Builder::new()
         .name("nsh-http".into())
         .spawn(move || {
@@ -83,28 +86,17 @@ fn start_local_server(state: server::AppState) -> anyhow::Result<String> {
                 }
             };
             rt.block_on(async move {
-                let listener = match tokio::net::TcpListener::bind(("127.0.0.1", 0)).await {
-                    Ok(l) => l,
-                    Err(e) => {
-                        tracing::error!(error = %e, "could not bind local UI listener");
-                        return;
+                match server::bind_ui(state).await {
+                    Ok((port, token)) => {
+                        let _ = tx.send((port, token));
+                        tokio::time::sleep(std::time::Duration::from_secs(86400 * 365)).await;
                     }
-                };
-                let port = match listener.local_addr() {
-                    Ok(addr) => addr.port(),
-                    Err(e) => {
-                        tracing::error!(error = %e, "could not read local address");
-                        return;
-                    }
-                };
-                let _ = tx.send(port);
-                if let Err(e) = axum::serve(listener, server::router(state)).await {
-                    tracing::error!(error = %e, "local UI server stopped");
+                    Err(e) => tracing::error!(error = %e, "could not start local UI server"),
                 }
             });
         })
         .context("spawning local UI server")?;
-    let port = rx.recv().context("local UI server did not start")?;
+    let (port, token) = rx.recv().context("local UI server did not start")?;
     tracing::info!(port, "local UI listening on 127.0.0.1");
     Ok(format!(
         "http://127.0.0.1:{port}/?token={}",

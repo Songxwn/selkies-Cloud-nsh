@@ -53,7 +53,7 @@
 
 ```bash
 sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev \
-  libssl-dev pkg-config libx11-dev libxkbcommon-dev libwayland-dev librsvg2-dev
+  pkg-config libx11-dev libxkbcommon-dev libwayland-dev librsvg2-dev
 cargo build --release
 ```
 
@@ -73,6 +73,27 @@ cargo build --release
 cargo build --release
 ```
 
+### Android
+
+Android 复用同一套 Rust NSH 核心（登录、API、模板、实例操作、TLS 隧道），原生层只负责一个 WebView Activity：
+
+- Kotlin `MainActivity` 通过 JNI 调用 Rust `startNsh(filesDir)`；
+- Rust 在 `127.0.0.1` 启动与桌面版相同的 Axum UI 服务；
+- WebView 加载本地 UI；连接桌面时，UI 直接导航到本地 TLS 隧道地址，按返回键回到桌面列表；
+- 因此不需要在 Android WebView 里接受自签证书。
+
+构建需要 Android SDK 35、NDK 27、JDK 17、`cargo-ndk`：
+
+```bash
+rustup target add aarch64-linux-android x86_64-linux-android
+cargo install cargo-ndk --locked
+cargo ndk -t arm64-v8a -t x86_64 -o android/app/src/main/jniLibs \
+  build --release --lib --no-default-features
+gradle -p android assembleDebug
+```
+
+APK 输出：`android/app/build/outputs/apk/debug/app-debug.apk`。CI 使用 debug 签名生成可直接安装的 APK；正式发布请配置自己的签名密钥。
+
 ### GitHub Actions
 
 矩阵全部在 GitHub 编译：
@@ -80,6 +101,7 @@ cargo build --release
 - Linux `x86_64` / `aarch64`
 - Windows `x86_64`
 - macOS `x86_64` / `aarch64`
+- Android `arm64-v8a` / `x86_64`（APK）
 
 ## 使用
 

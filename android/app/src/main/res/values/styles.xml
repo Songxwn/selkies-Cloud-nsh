@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.SelkiesCloud" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#080b14</item>
+        <item name="android:statusBarColor">#080b14</item>
+        <item name="android:navigationBarColor">#080b14</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
